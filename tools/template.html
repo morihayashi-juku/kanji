@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>漢字プリントメーカー（小1〜小3・東京書籍）</title>
+<title>漢字プリントメーカー（小1〜小4・東京書籍）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
@@ -68,6 +68,9 @@ button:active{transform:translateY(1px)}
 .yq{display:inline-block;position:relative;border-right:.45mm solid #000;line-height:1.15;padding-block:0 .3mm}
 .ybox{position:absolute;left:100%;top:0;margin-left:1.8mm;width:15.5mm;border:.4mm solid #000;background:#fff;writing-mode:vertical-rl;font-size:7.2mm;line-height:1;padding-top:1.6mm;color:var(--red);text-align:start;display:flex;justify-content:center}
 .ybox span{font-size:1em}
+.dense .ybox{width:11.5mm;font-size:5.8mm;margin-left:1.4mm;padding-top:1.2mm}
+.dense .num{font-size:3.8mm}
+.dense .wq{block-size:2.35em}
 .wq{display:inline-block;position:relative;block-size:2.55em;border:.4mm solid #000;vertical-align:middle;margin-inline:.1em;line-height:1}
 .wq.okuri{border-width:1.1mm}
 .wq.okuri .wk{margin-left:2.2mm}
@@ -118,11 +121,11 @@ button:active{transform:translateY(1px)}
 <body>
 <div class="panel">
   <div class="panel-inner">
-    <div class="brand"><h1>漢字プリントメーカー</h1><small>東京書籍「新しい国語」小1〜小3｜A4たて・2段・縦書き</small>
+    <div class="brand"><h1>漢字プリントメーカー</h1><small>東京書籍「新しい国語」小1〜小4｜A4たて・2段・縦書き</small>
       <div class="tabs"><button id="tabPrint" aria-pressed="true">プリント</button><button id="tabData" aria-pressed="false">漢字データを見る</button></div>
     </div>
     <div class="field"><label for="gradeSel">学年</label>
-      <select id="gradeSel"><option value="1">小学1年</option><option value="2" selected>小学2年</option><option value="3">小学3年</option></select></div>
+      <select id="gradeSel"></select></div>
     <div class="field"><label for="unitSel">ここまで習った（単元）</label><select id="unitSel"></select></div>
     <div class="field"><label for="setSel">まい数（パターン）</label>
       <select id="setSel"></select></div>
@@ -162,6 +165,7 @@ const before = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]);
 
 /* ---------- 画面 ---------- */
 const $ = id => document.getElementById(id);
+DATA.forEach(g => $('gradeSel').insertAdjacentHTML('beforeend', `<option value="${g.grade}"${g.grade === 2 ? ' selected' : ''}>小学${g.grade}年</option>`));
 for (let i = 1; i <= 10; i++) $('setSel').insertAdjacentHTML('beforeend', `<option value="${i}">${i}まい</option>`);
 
 function fillUnits() {
@@ -184,13 +188,15 @@ function showInfo() {
 // 新しい範囲：えらんだ単元から前へ、じゅうぶんな量になるまでさかのぼる
 function ranges(g, ui) {
   const units = DATA[g - 1].units;
-  // 書き10問＋読み10問を新しい範囲から出せるだけの量（新出漢字16字以上、読みかえ等をふくめて24以上）
+  // 新しい範囲から約7割を出せるだけの量（14問ずつなら新出漢字16字以上・全部で24以上、20問ずつなら23字・34以上）
+  const { NR, NW } = conf(g);
+  const needK = Math.round(NW * 1.15), needAll = Math.round((NR + NW) * 0.85);
   const newUnits = []; let cnt = 0, all = 0;
   for (let i = ui; i >= 0; i--) {
     newUnits.unshift(i);
     cnt += units[i].items.filter(it => it.type === 'K').length;
     all += units[i].items.length;
-    if (cnt >= 16 && all >= 24) break;
+    if (cnt >= needK && all >= needAll) break;
   }
   // 復習：同じ学年の、新しい範囲より前の単元＋前の学年すべて（前の学年は3割のうち約半分）
   const sameUnits = [], prevUnits = [];
@@ -214,8 +220,14 @@ function collect(list, learned) {
   return out;
 }
 
-const NR = 14, NW = 14; // 読み・書きの問題数
+// 学年ごとの設定：問題数（読み・書き）と、1段の問題数がふえる学年のつめた大きさ
+const CONF = {
+  1: { NR: 14, NW: 14 }, 2: { NR: 14, NW: 14 }, 3: { NR: 14, NW: 14 },
+  4: { NR: 20, NW: 20, dense: true },
+};
+const conf = g => CONF[g] || CONF[4];
 function makeSet(g, ui) {
+  const { NR, NW } = conf(g);
   const here = [g, ui];
   const learned = c => LEARN[c] && before(LEARN[c], here);
   const { newUnits, sameUnits, prevUnits } = ranges(g, ui);
@@ -247,7 +259,7 @@ function makeSet(g, ui) {
   };
   const ok = a => shuffle(a.map(goodR).filter(Boolean));
   const R = pickMix(ok(newAll), ok(sameAll), ok(prevAll), NR, Math.round(NR * 0.7));
-  const reading = assign(fill(R, 14), () => () => true);
+  const reading = assign(fill(R, NR), () => () => true);
   return { reading: spread(reading), writing: spread(writing), hidden: usedW, learned };
 }
 
@@ -298,7 +310,9 @@ function spread(list) {
 
 /* ---------- プリントの組み立て ---------- */
 const EM_K = 3.1, EM_O = 1.9; // 書きのマスの長さ（漢字1字・送りがな1字あたり、文字の大きさの何倍か）
+let DENSE_NOW = false;
 function renderSentence(ex, mode, hidden, learned, grade, ans) {
+  DENSE_NOW = !!conf(grade).dense;
   let h = '';
   ex.forEach(p => {
     if (p.t !== undefined) {
@@ -310,7 +324,8 @@ function renderSentence(ex, mode, hidden, learned, grade, ans) {
     } else if (p.q !== undefined) {
       if (mode === 'R') {
         // 読みがなのらん：ひらがな1字につき11mm＋よゆう。漢字の長さより短くはしない
-        const len = Math.max([...p.q].length * 10, [...p.r].length * 11 + 8);
+        const dz = DENSE_NOW;
+        const len = dz ? Math.max([...p.q].length * 8, [...p.r].length * 8.5 + 6) : Math.max([...p.q].length * 10, [...p.r].length * 11 + 8);
         h += `<span class="yq">${esc(p.q)}<span class="ybox" style="height:${len}mm">${ans ? '<span>' + esc(p.r) + '</span>' : ''}</span></span>${esc(p.o)}`;
       } else {
         const nk = [...p.q].length, no = [...p.o].length;
@@ -328,15 +343,18 @@ function renderSentence(ex, mode, hidden, learned, grade, ans) {
 
 function pageHTML(set, mode, ans, meta) {
   const qs = mode === 'R' ? set.reading : set.writing;
-  const per = 7;                                    // 1段の問題数（読み・書きとも）
-  const style = `--n:${per};--fs:${mode === 'R' ? '5.6mm' : '7mm'};--gutter:${mode === 'R' ? '18.5mm' : '1.05em'}`;
+  const c = conf(meta.grade), dense = !!c.dense;
+  const per = Math.ceil((mode === 'R' ? c.NR : c.NW) / 2);   // 1段の問題数（上下2段）
+  const fs = mode === 'R' ? (dense ? '5mm' : '5.6mm') : (dense ? '6mm' : '7mm');
+  const gut = mode === 'R' ? (dense ? '13.4mm' : '18.5mm') : (dense ? '1.05em' : '1.05em');
+  const style = `--n:${per};--fs:${fs};--gutter:${gut}`;
   const col = (q, i) => `<div class="q"><span class="num">${CIRC[i]}</span>${renderSentence(q.ex, mode, set.hidden, set.learned, meta.grade, ans)}</div>`;
   const tiers = [qs.slice(0, per), qs.slice(per)].map((part, t) =>
     `<div class="tier"><div class="qs" style="${style}">${part.map((q, i) => col(q, t * per + i)).join('')}</div></div>`).join('');
   const ttl = mode === 'R' ? '漢字の読み' : '漢字の書き';
   const how = mode === 'R' ? '――線の漢字の読みがなを、右の□に書きましょう。'
     : '□に、ひらがなを漢字と送りがなで書きましょう。<br>わくが<b></b>太いところは、送りがなもいっしょに書きます。';
-  return `<div class="page"><div class="ph">
+  return `<div class="page${dense ? ' dense' : ''}"><div class="ph">
       <div class="ttl">${ttl}</div>
       <div class="rng"><span>小${meta.grade}　${esc(meta.unitLabel)} まで</span><span>パターン ${meta.pat}</span></div>
       ${ans ? '<div class="ansmark">こたえ</div>' : `<div class="nm">名前<i></i></div><div class="sc"><i></i>／${qs.length}</div>`}

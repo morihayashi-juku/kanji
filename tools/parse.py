@@ -34,7 +34,8 @@ def parse_sentence(raw):
 
 def load():
     grades, errors = [], []
-    for g in (1, 2, 3):
+    gs = sorted(int(re.match(r'g(\d+)\.txt$', f).group(1)) for f in os.listdir(DATA) if re.match(r'g\d+\.txt$', f))
+    for g in gs:
         path = os.path.join(DATA, f'g{g}.txt')
         units, cur, item = [], None, None
         for ln, line in enumerate(open(path, encoding='utf-8'), 1):
