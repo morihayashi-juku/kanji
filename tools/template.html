@@ -267,6 +267,7 @@ function makeSet(g, ui) {
   const readK = new Set();
   reading.forEach(r => kanjiOf(r.ex.find(p => p.q).q).forEach(c => readK.add(c)));
   writing.forEach(w => { w.wex = widen(w.ex, c => learned(c) && !readK.has(c)); kanjiOf(w.wex.find(p => p.q).q).forEach(c => usedW.add(c)); });
+  reading.forEach(r => { r.wex = widen(r.ex, c => learned(c) && !usedW.has(c), 3); });   // 読みも、となりの習った漢字をふくめた語で答えさせる（例 実験）
   return { reading: spread(reading), writing: spread(writing), hidden: usedW, learned };
 }
 
@@ -281,13 +282,19 @@ const okuriAfter = (p, next) => {
   const r = unvoice(p.r[0]) + p.r.slice(1);
   return (KUN[ks[0]] || []).some(y => y.length > r.length && y.startsWith(r));
 };
-function widen(ex, okK) {
+function widen(ex, okK, max = MAX_JOIN) {
   const i = ex.findIndex(p => p.q !== undefined);
   const q = ex[i];
-  const can = p => p && p.w !== undefined && kanjiOf(p.w).length === [...p.w].length && !NO_JOIN.has(p.w) && kanjiOf(p.w).every(okK);
-  let a = i, b = i, n = [...q.q].length;
-  while (can(ex[a - 1]) && n + [...ex[a - 1].w].length <= MAX_JOIN) { a--; n += [...ex[a].w].length; }
-  if (!q.o) while (can(ex[b + 1]) && !okuriAfter(ex[b + 1], ex[b + 2]) && n + [...ex[b + 1].w].length <= MAX_JOIN) { b++; n += [...ex[b].w].length; }
+  const isK = p => p && p.w !== undefined && kanjiOf(p.w).length === [...p.w].length && !NO_JOIN.has(p.w);
+  // つながっている漢字のかたまり（＝1つの語）をぜんぶとる。送りがなが続く漢字の前で止める
+  let a = i, b = i;
+  while (isK(ex[a - 1])) a--;
+  if (!q.o) while (isK(ex[b + 1]) && !okuriAfter(ex[b + 1], ex[b + 2])) b++;
+  // かたまりの中に、まだ習っていない漢字・もう片方のページに出る漢字があるとき、
+  // または字数が多すぎるときは、語がとちゅうで切れてしまうので、のばさない
+  const run = ex.slice(a, b + 1);
+  if (run.some(p => p !== q && !kanjiOf(p.w).every(okK))) return ex;
+  if (run.reduce((n, p) => n + [...(p === q ? p.q : p.w)].length, 0) > max) return ex;
   if (a === i && b === i) return ex;
   const segs = ex.slice(a, b + 1).map(p => ({ k: p.q !== undefined ? p.q : p.w, r: p.r }));
   const nq = { q: segs.map(x => x.k).join(''), r: segs.map(x => x.r).join(''), o: q.o, segs };
@@ -386,7 +393,7 @@ function pageHTML(set, mode, ans, meta) {
   const fs = mode === 'R' ? (dense ? '5mm' : '5.6mm') : (dense ? '6mm' : '7mm');
   const gut = mode === 'R' ? (dense ? '13.4mm' : '18.5mm') : (dense ? '1.05em' : '1.05em');
   const style = `--n:${per};--fs:${fs};--gutter:${gut}`;
-  const col = (q, i) => `<div class="q"><span class="num">${CIRC[i]}</span>${renderSentence(mode === 'W' && q.wex ? q.wex : q.ex, mode, set.hidden, set.learned, meta.grade, ans)}</div>`;
+  const col = (q, i) => `<div class="q"><span class="num">${CIRC[i]}</span>${renderSentence(q.wex || q.ex, mode, set.hidden, set.learned, meta.grade, ans)}</div>`;
   const tiers = [qs.slice(0, per), qs.slice(per)].map((part, t) =>
     `<div class="tier"><div class="qs" style="${style}">${part.map((q, i) => col(q, t * per + i)).join('')}</div></div>`).join('');
   const ttl = mode === 'R' ? '漢字の読み' : '漢字の書き';
