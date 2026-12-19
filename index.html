@@ -340,10 +340,11 @@ function spread(list) {
 }
 
 /* ---------- プリントの組み立て ---------- */
-const EM_K = 3.1, EM_O = 1.9; // 書きのマスの長さ（漢字1字・送りがな1字あたり、文字の大きさの何倍か）
+let EM_K = 2.2; const EM_O = 1.9; // 書きのマスの長さ（漢字1字・送りがな1字あたり、文字の大きさの何倍か）。漢字1字は正方形（＝わくのはば）
 let DENSE_NOW = false;
 function renderSentence(ex, mode, hidden, learned, grade, ans) {
   DENSE_NOW = !!conf(grade).dense;
+  EM_K = DENSE_NOW ? 1.85 : 2.2;   // .wq のはば（block-size）と同じにして正方形にする
   let h = '';
   ex.forEach(p => {
     if (p.t !== undefined) {
