@@ -70,7 +70,9 @@ button:active{transform:translateY(1px)}
 .ybox span{font-size:1em}
 .dense .ybox{width:11.5mm;font-size:5.8mm;margin-left:1.4mm;padding-top:1.2mm}
 .dense .num{font-size:3.8mm}
-.dense .wq{block-size:1.85em}
+.dense .wq{block-size:2.2em}
+.dense .wk{margin-left:1.1mm;font-size:.46em}
+.dense .wq.okuri .wk{margin-left:1.5mm}
 .wq{display:inline-block;position:relative;block-size:2.2em;border:.4mm solid #000;vertical-align:middle;margin-inline:.1em;line-height:1}
 .wq.okuri{border-width:1.1mm}
 .wq.okuri .wk{margin-left:2.2mm}
@@ -351,7 +353,7 @@ let EM_K = 2.2; const EM_O = 1.9; // 書きのマスの長さ（漢字1字・送
 let DENSE_NOW = false;
 function renderSentence(ex, mode, hidden, learned, grade, ans) {
   DENSE_NOW = !!conf(grade).dense;
-  EM_K = DENSE_NOW ? 1.85 : 2.2;   // .wq のはば（block-size）と同じにして正方形にする
+  EM_K = 2.2;   // .wq のはば（block-size）と同じにして正方形にする
   let h = '';
   ex.forEach(p => {
     if (p.t !== undefined) {
@@ -373,7 +375,7 @@ function renderSentence(ex, mode, hidden, learned, grade, ans) {
         // ふりがなの区切り（ふつうは1つ。となりの漢字をのばした問題は語ごと）
         const segs = (p.segs || [{ k: p.q, r: p.r }]).map(x => ({ len: [...x.k].length * EM_K, kana: x.r }));
         segs[segs.length - 1].len += no * EM_O; segs[segs.length - 1].kana += p.o;
-        const kfs = Math.min(0.52, ...segs.map(x => (x.len - 0.2) / [...x.kana].length / 1.05)); // 入りきらないときは小さく
+        const kfs = Math.min(DENSE_NOW ? 0.46 : 0.52, ...segs.map(x => (x.len - 0.2) / [...x.kana].length / 1.05)); // 入りきらないときは小さく
         let off = 0, kana = '';
         segs.forEach(x => { kana += `<span class="wk" style="font-size:${kfs.toFixed(3)}em;top:${pc(off)};height:${pc(x.len)}">${[...x.kana].map(c => `<span>${esc(c)}</span>`).join('')}</span>`; off += x.len; });
         let div = '';
@@ -391,7 +393,7 @@ function pageHTML(set, mode, ans, meta) {
   const c = conf(meta.grade), dense = !!c.dense;
   const per = Math.ceil((mode === 'R' ? c.NR : c.NW) / 2);   // 1段の問題数（上下2段）
   const fs = mode === 'R' ? (dense ? '5mm' : '5.6mm') : (dense ? '6mm' : '7mm');
-  const gut = mode === 'R' ? (dense ? '13.4mm' : '18.5mm') : (dense ? '1.05em' : '1.05em');
+  const gut = mode === 'R' ? (dense ? '13.4mm' : '18.5mm') : (dense ? '.78em' : '1.05em');
   const style = `--n:${per};--fs:${fs};--gutter:${gut}`;
   const col = (q, i) => `<div class="q"><span class="num">${CIRC[i]}</span>${renderSentence(q.wex || q.ex, mode, set.hidden, set.learned, meta.grade, ans)}</div>`;
   const tiers = [qs.slice(0, per), qs.slice(per)].map((part, t) =>
